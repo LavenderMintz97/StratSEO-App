@@ -1,0 +1,23 @@
+{
+  "name": "ParasiteCheck — Free SEO Parasite & Backlink Checker",
+  "short_name": "ParasiteCheck",
+  "description": "Free, no-account parasite SEO and PBN backlink checks with explainable page evidence.",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "browser"],
+  "orientation": "any",
+  "background_color": "#090f17",
+  "theme_color": "#05080d",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Parasite SEO check", "short_name": "Parasite", "url": "/?mode=parasite&source=pwa", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Backlink & PBN check", "short_name": "Backlink", "url": "/?mode=backlink&source=pwa", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

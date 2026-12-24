@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.vercel/
+.env*
+*.tsbuildinfo
+
+# Local test artifacts
+tests/.vercel-test-users.json
+profile-mobile.png

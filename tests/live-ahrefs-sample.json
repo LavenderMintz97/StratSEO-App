@@ -1,0 +1,104 @@
+{
+  "backlinks": [
+    {
+      "url_from": "https://zapier.com/blog/best-seo-tools/",
+      "url_to": "https://ahrefs.com/",
+      "anchor": "Visit Ahrefs",
+      "domain_rating_source": 92.0,
+      "is_dofollow": false,
+      "is_nofollow": true,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://www.marketermilk.com/blog/best-seo-tools",
+      "url_to": "https://ahrefs.com/",
+      "anchor": "Ahrefs",
+      "domain_rating_source": 66.0,
+      "is_dofollow": true,
+      "is_nofollow": false,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://www.marketermilk.com/blog/best-seo-tools",
+      "url_to": "https://ahrefs.com/pricing",
+      "anchor": "landing page here",
+      "domain_rating_source": 66.0,
+      "is_dofollow": true,
+      "is_nofollow": false,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://morningscore.io/best-seo-tools/",
+      "url_to": "https://ahrefs.com/brand-radar",
+      "anchor": "Brand Radar",
+      "domain_rating_source": 72.0,
+      "is_dofollow": true,
+      "is_nofollow": false,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://morningscore.io/best-seo-tools/",
+      "url_to": "https://ahrefs.com/",
+      "anchor": "Ahrefs",
+      "domain_rating_source": 72.0,
+      "is_dofollow": true,
+      "is_nofollow": false,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://onelittleweb.com/top-tools/best-seo-tool/",
+      "url_to": "https://ahrefs.com/",
+      "anchor": "Ahrefs",
+      "domain_rating_source": 72.0,
+      "is_dofollow": true,
+      "is_nofollow": false,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://surfer.ai/blog/best-seo-tools/",
+      "url_to": "https://ahrefs.com/pricing",
+      "anchor": "Ahrefs pricing",
+      "domain_rating_source": 84.0,
+      "is_dofollow": false,
+      "is_nofollow": true,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://www.wordstream.com/blog/best-seo-tools",
+      "url_to": "http://ahrefs.com/",
+      "anchor": "Ahrefs",
+      "domain_rating_source": 90.0,
+      "is_dofollow": true,
+      "is_nofollow": false,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://onelittleweb.com/top-tools/best-seo-tools-for-agencies/",
+      "url_to": "https://ahrefs.com/free",
+      "anchor": "Free Plan",
+      "domain_rating_source": 72.0,
+      "is_dofollow": true,
+      "is_nofollow": false,
+      "is_spam": false,
+      "is_lost": false
+    },
+    {
+      "url_from": "https://onelittleweb.com/top-tools/best-seo-tools-for-agencies/",
+      "url_to": "https://ahrefs.com/",
+      "anchor": "Ahrefs",
+      "domain_rating_source": 72.0,
+      "is_dofollow": true,
+      "is_nofollow": false,
+      "is_spam": false,
+      "is_lost": false
+    }
+  ]
+}
