@@ -15,10 +15,10 @@ export default async function SettingsPage() {
   const [me, counts, projs] = await Promise.all([
     db.select().from(users).where(eq(users.id, user.id)).limit(1),
     Promise.all([
-      db.select({ n: sql<number>`count(*)::int` }).from(parasiteTargets).where(eq(parasiteTargets.userId, user.id)),
-      db.select({ n: sql<number>`count(*)::int` }).from(backlinks).where(eq(backlinks.userId, user.id)),
-      db.select({ n: sql<number>`count(*)::int` }).from(scans).where(eq(scans.userId, user.id)),
-      db.select({ n: sql<number>`count(*)::int` }).from(mcpConnections).where(eq(mcpConnections.userId, user.id)),
+      db.select({ n: sql<number>`count(*)` }).from(parasiteTargets).where(eq(parasiteTargets.userId, user.id)),
+      db.select({ n: sql<number>`count(*)` }).from(backlinks).where(eq(backlinks.userId, user.id)),
+      db.select({ n: sql<number>`count(*)` }).from(scans).where(eq(scans.userId, user.id)),
+      db.select({ n: sql<number>`count(*)` }).from(mcpConnections).where(eq(mcpConnections.userId, user.id)),
     ]),
     db.select().from(projects).where(eq(projects.userId, user.id)).orderBy(desc(projects.createdAt)),
   ]);

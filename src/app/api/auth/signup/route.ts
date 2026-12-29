@@ -16,7 +16,7 @@ export async function POST(req: Request) {
 
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host !== req.headers.get("host")) return bad("Cross-origin request denied.", 403);
-  if (process.env.VERCEL && !(await allowAuthAttempt("signup-ip", req.headers.get("x-vercel-forwarded-for") || "unknown", 8))) return bad("Too many attempts. Try again later.", 429);
+  if (req.headers.get("cf-connecting-ip") && !(await allowAuthAttempt("signup-ip", req.headers.get("cf-connecting-ip")!, 8))) return bad("Too many attempts. Try again later.", 429);
   if (!(await allowAuthAttempt("signup", email))) return bad("Too many attempts. Try again later.", 429);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return bad("Enter a valid work email address.");
   if (password.length < 12 || password.length > 256) return bad("Password must be at least 12 characters.");

@@ -34,3 +34,9 @@ Sources: https://fatgrid.com/blog/api-access-instructions/ and https://docs.ahre
 ## Review and evidence updates
 
 Disavow exports require explicit manual selection for a single site origin and contain source-page URLs. Scores are uncalibrated review indicators and cannot establish that a link is harmful. Ahrefs fields record their source, scope, and observation time where available; older values may have unknown provenance. Link monitoring reflects on-demand static HTML checks, not scheduled or rendered-browser monitoring. Apply migrations 003 and 004 only after testing on an isolated database copy.
+
+## Cloudflare preview
+
+The Cloudflare Worker uses D1 and is configured for an isolated preview database. It contains a verified point-in-time copy of the previous PostgreSQL data. Preview writes do not sync to the original application and must not be treated as production data. Do not perform a production cutover without a write freeze or a verified final sync, backup, and rollback plan.
+
+`scripts/copy-postgres-to-d1.cjs` is a one-time, environment-specific snapshot tool. It checks the exact source project and empty target before inserting data, and compares rows after transfer. It requires local Cloudflare CLI and PostgreSQL credentials; do not commit credentials or generated data. Existing encrypted integration tokens need their original `AUTH_SECRET`; when that secret is unavailable, the integration must be reconnected.

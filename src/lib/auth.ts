@@ -52,10 +52,11 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
 });
 export async function allowAuthAttempt(scope: string, identity: string, max = 8): Promise<boolean> {
   const key = digest(scope + ':' + identity);
-  const result = await db.execute(sql`INSERT INTO auth_attempts (key, attempts, expires_at) VALUES (${key}, 1, now() + interval '15 minutes')
-    ON CONFLICT (key) DO UPDATE SET attempts = CASE WHEN auth_attempts.expires_at < now() THEN 1 ELSE auth_attempts.attempts + 1 END,
-    expires_at = CASE WHEN auth_attempts.expires_at < now() THEN now() + interval '15 minutes' ELSE auth_attempts.expires_at END RETURNING attempts`);
-  return Number(result.rows[0]?.attempts) <= max;
+  const now = Date.now(), expires = now + 15 * 60_000;
+  const rows = await db.all<{attempts:number}>(sql`INSERT INTO auth_attempts (key, attempts, expires_at) VALUES (${key}, 1, ${expires})
+    ON CONFLICT (key) DO UPDATE SET attempts = CASE WHEN auth_attempts.expires_at < ${now} THEN 1 ELSE auth_attempts.attempts + 1 END,
+    expires_at = CASE WHEN auth_attempts.expires_at < ${now} THEN ${expires} ELSE auth_attempts.expires_at END RETURNING attempts`);
+  return Number(rows[0]?.attempts) <= max;
 }
 
 /** Public user record for API responses (never includes the hash). */

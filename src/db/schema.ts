@@ -1,77 +1,68 @@
-import {
-  boolean,
-  integer,
-  jsonb,
-  numeric,
-  pgTable,
-  serial,
-  text,
-  timestamp,
-  uniqueIndex,
-} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { integer, text, sqliteTable, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /* ------------------------------------------------------------------ users */
 
-export const users = pgTable(
+export const users = sqliteTable(
   "users",
   {
-    id: serial("id").primaryKey(),
+    id: integer("id").primaryKey({ autoIncrement: true }),
     email: text("email").notNull(),
     passwordHash: text("password_hash").notNull(),
     name: text("name").notNull(),
     company: text("company"),
     role: text("role").notNull().default("seo_specialist"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
   },
   (t) => [uniqueIndex("users_email_uidx").on(t.email)],
 );
 
-export const authSessions = pgTable("auth_sessions", {
+export const authSessions = sqliteTable("auth_sessions", {
   tokenHash: text("token_hash").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });
-export const authAttempts = pgTable("auth_attempts", {
+export const authAttempts = sqliteTable("auth_attempts", {
   key: text("key").primaryKey(), attempts: integer("attempts").notNull().default(0),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });
 
-export const checkerResults = pgTable("checker_results", {
+export const checkerResults = sqliteTable("checker_results", {
   id: text("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  result: jsonb("result").notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  result: text("result", { mode: "json" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });
 
-export const mfaSettings = pgTable("mfa_settings", {
+export const mfaSettings = sqliteTable("mfa_settings", {
   userId: integer("user_id").primaryKey().references(()=>users.id,{onDelete:"cascade"}),
-  secret: text("secret").notNull(), enabled: boolean("enabled").notNull().default(false),
-  setupExpiresAt: timestamp("setup_expires_at",{withTimezone:true}),
-  lastCounter: integer("last_counter"), recoveryHashes: jsonb("recovery_hashes"),
+  secret: text("secret").notNull(), enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+  setupExpiresAt: integer("setup_expires_at", { mode: "timestamp_ms" }),
+  lastCounter: integer("last_counter"), recoveryHashes: text("recovery_hashes", { mode: "json" }),
 });
-export const mfaChallenges = pgTable("mfa_challenges", {
+export const mfaChallenges = sqliteTable("mfa_challenges", {
   tokenHash: text("token_hash").primaryKey(), userId: integer("user_id").notNull().references(()=>users.id,{onDelete:"cascade"}),
-  expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });
 
 /* --------------------------------------------------------------- projects */
 
-export const projects = pgTable("projects", {
-  id: serial("id").primaryKey(),
+export const projects = sqliteTable("projects", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   seedDomain: text("seed_domain"),
   description: text("description"),
-  settings: jsonb("settings"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  settings: text("settings", { mode: "json" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
 });
 
 /* ------------------------------------------------------- parasite targets */
 
 
 
-export const parasiteTargets = pgTable("parasite_targets", {
-  id: serial("id").primaryKey(),
+export const parasiteTargets = sqliteTable("parasite_targets", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   projectId: integer("project_id").references(() => projects.id, { onDelete: "set null" }),
   name: text("name").notNull(),
@@ -81,40 +72,40 @@ export const parasiteTargets = pgTable("parasite_targets", {
   status: text("status").notNull().default("active"),
   verdict: text("verdict").notNull().default("unscored"),
 
-  dr: numeric("dr"),
-  ur: numeric("ur"),
-  spamScore: numeric("spam_score"),
-  trustFlow: numeric("trust_flow"),
-  citationFlow: numeric("citation_flow"),
-  referringDomains: numeric("referring_domains"),
-  monthlyTraffic: numeric("monthly_traffic"),
-  metricProvenance: jsonb("metric_provenance"),
-  trafficValue: numeric("traffic_value"),
-  ageYears: numeric("age_years"),
-  dofollowRatio: numeric("dofollow_ratio"),
-  foreignTrafficPct: numeric("foreign_traffic_pct"),
+  dr: text("dr"),
+  ur: text("ur"),
+  spamScore: text("spam_score"),
+  trustFlow: text("trust_flow"),
+  citationFlow: text("citation_flow"),
+  referringDomains: text("referring_domains"),
+  monthlyTraffic: text("monthly_traffic"),
+  metricProvenance: text("metric_provenance", { mode: "json" }),
+  trafficValue: text("traffic_value"),
+  ageYears: text("age_years"),
+  dofollowRatio: text("dofollow_ratio"),
+  foreignTrafficPct: text("foreign_traffic_pct"),
   cms: text("cms"),
-  guestPosts: boolean("guest_posts").default(false),
-  commentsOpen: boolean("comments_open").default(false),
+  guestPosts: integer("guest_posts", { mode: "boolean" }).default(false),
+  commentsOpen: integer("comments_open", { mode: "boolean" }).default(false),
 
   score: integer("score").notNull().default(0),
-  factors: jsonb("factors"),
-  recommendations: jsonb("recommendations"),
-  manualFlags: jsonb("manual_flags"),
-  live: jsonb("live"),
+  factors: text("factors", { mode: "json" }),
+  recommendations: text("recommendations", { mode: "json" }),
+  manualFlags: text("manual_flags", { mode: "json" }),
+  live: text("live", { mode: "json" }),
   notes: text("notes"),
   tags: text("tags"),
   source: text("source").notNull().default("manual"),
 
-  lastScannedAt: timestamp("last_scanned_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  lastScannedAt: integer("last_scanned_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
 });
 
 /* --------------------------------------------------------------- backlinks */
 
-export const backlinks = pgTable("backlinks", {
-  id: serial("id").primaryKey(),
+export const backlinks = sqliteTable("backlinks", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   projectId: integer("project_id").references(() => projects.id, { onDelete: "set null" }),
   sourceUrl: text("source_url").notNull(),
@@ -125,44 +116,44 @@ export const backlinks = pgTable("backlinks", {
   anchorType: text("anchor_type").notNull().default("unknown"),
   placement: text("placement").notNull().default("content"),
   rel: text("rel").notNull().default("dofollow"),
-  firstSeen: numeric("first_seen"),
-  seenCount: numeric("seen_count"),
+  firstSeen: text("first_seen"),
+  seenCount: text("seen_count"),
 
-  dr: numeric("dr"),
-  ur: numeric("ur"),
-  ahrefsRank: numeric("ahrefs_rank"),
-  spamScore: numeric("spam_score"),
-  referringDomains: numeric("referring_domains"),
-  monthlyTraffic: numeric("monthly_traffic"),
-  metricProvenance: jsonb("metric_provenance"),
-  dofollowPages: numeric("dofollow_pages"),
-  siteWide: boolean("site_wide").default(false),
-  indexed: boolean("indexed").default(true),
+  dr: text("dr"),
+  ur: text("ur"),
+  ahrefsRank: text("ahrefs_rank"),
+  spamScore: text("spam_score"),
+  referringDomains: text("referring_domains"),
+  monthlyTraffic: text("monthly_traffic"),
+  metricProvenance: text("metric_provenance", { mode: "json" }),
+  dofollowPages: text("dofollow_pages"),
+  siteWide: integer("site_wide", { mode: "boolean" }).default(false),
+  indexed: integer("indexed", { mode: "boolean" }).default(true),
 
   cms: text("cms"),
   registrar: text("registrar"),
   ipBlock: text("ip_block"),
   asn: text("asn"),
   templateHash: text("template_hash"),
-  price: numeric("price"),
+  price: text("price"),
 
   score: integer("score").notNull().default(0),
   verdict: text("verdict").notNull().default("unscored"),
-  factors: jsonb("factors"),
-  flags: jsonb("flags"),
-  metrics: jsonb("metrics"),
+  factors: text("factors", { mode: "json" }),
+  flags: text("flags", { mode: "json" }),
+  metrics: text("metrics", { mode: "json" }),
   notes: text("notes"),
   status: text("status").notNull().default("candidate"),
   source: text("source").notNull().default("manual"),
-  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  lastCheckedAt: integer("last_checked_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
 });
 
 /* ------------------------------------------------------------------ scans */
 
-export const scans = pgTable("scans", {
-  id: serial("id").primaryKey(),
+export const scans = sqliteTable("scans", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   entityType: text("entity_type").notNull(),
   entityId: integer("entity_id").notNull(),
@@ -171,26 +162,26 @@ export const scans = pgTable("scans", {
   score: integer("score").notNull().default(0),
   verdict: text("verdict").notNull().default("unscored"),
   summary: text("summary"),
-  findings: jsonb("findings"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  findings: text("findings", { mode: "json" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
 });
 
 /* -------------------------------------------------------- mcp connections */
 
-export const mcpConnections = pgTable("mcp_connections", {
-  id: serial("id").primaryKey(),
+export const mcpConnections = sqliteTable("mcp_connections", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   vendor: text("vendor").notNull().default("ahrefs"),
   transport: text("transport").notNull().default("streamable_http"),
   baseUrl: text("base_url").notNull(),
   authToken: text("auth_token"),
-  headers: jsonb("headers"),
-  enabled: boolean("enabled").notNull().default(true),
+  headers: text("headers", { mode: "json" }),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   lastStatus: text("last_status").notNull().default("never"),
   lastError: text("last_error"),
-  tools: jsonb("tools"),
+  tools: text("tools", { mode: "json" }),
   toolCount: integer("tool_count").notNull().default(0),
-  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastCheckedAt: integer("last_checked_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
 });

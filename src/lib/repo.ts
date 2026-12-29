@@ -1,5 +1,5 @@
 import { assessEvidence } from "./assessment";
-import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, like, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { backlinks, mcpConnections, parasiteTargets, projects, scans, users } from "@/db/schema";
 import {
@@ -173,7 +173,7 @@ export async function rescoreParasite(id: number, userId: number, live?: LiveSca
 
 export async function listParasite(userId: number, opts: { q?: string; status?: string; verdict?: string; category?: string } = {}) {
   const conds: SQL[] = [eq(parasiteTargets.userId, userId)];
-  if (opts.q) conds.push(or(ilike(parasiteTargets.rootDomain, `%${opts.q}%`), ilike(parasiteTargets.name, `%${opts.q}%`), ilike(parasiteTargets.notes, `%${opts.q}%`))!);
+  if (opts.q) conds.push(or(like(parasiteTargets.rootDomain, `%${opts.q}%`), like(parasiteTargets.name, `%${opts.q}%`), like(parasiteTargets.notes, `%${opts.q}%`))!);
   if (opts.status && opts.status !== "all") conds.push(eq(parasiteTargets.status, opts.status));
 
   if (opts.category && opts.category !== "all") conds.push(eq(parasiteTargets.category, opts.category));
@@ -343,7 +343,7 @@ export async function rescoreAllBacklinks(userId: number) {
 
 export async function listBacklinks(userId: number, opts: { q?: string; status?: string; verdict?: string; rel?: string } = {}) {
   const conds: SQL[] = [eq(backlinks.userId, userId)];
-  if (opts.q) conds.push(or(ilike(backlinks.sourceDomain, `%${opts.q}%`), ilike(backlinks.anchorText, `%${opts.q}%`), ilike(backlinks.targetDomain, `%${opts.q}%`))!);
+  if (opts.q) conds.push(or(like(backlinks.sourceDomain, `%${opts.q}%`), like(backlinks.anchorText, `%${opts.q}%`), like(backlinks.targetDomain, `%${opts.q}%`))!);
   if (opts.status && opts.status !== "all") conds.push(eq(backlinks.status, opts.status));
 
   if (opts.rel && opts.rel !== "all") conds.push(eq(backlinks.rel, opts.rel));

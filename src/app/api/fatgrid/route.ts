@@ -12,7 +12,7 @@ export async function PUT(req: Request) {
   const auth = await requireApiUser(); if ('error' in auth) return auth.error;
   const body = await readJson(req); const key = typeof body.key === 'string' ? body.key.trim() : '';
   if (!/^glp_[a-zA-Z0-9_-]{8,200}$/.test(key)) return bad('Enter a valid FatGrid API key beginning with glp_.');
-  try { const token = sealToken(key); await db.transaction(async tx => { await tx.delete(mcpConnections).where(and(eq(mcpConnections.userId, auth.user.id), eq(mcpConnections.vendor, 'fatgrid'))); await tx.insert(mcpConnections).values({ userId: auth.user.id, vendor:'fatgrid', name:'FatGrid', baseUrl:endpoint, transport:'https_api', authToken:token, enabled:true }); }); return ok({ connected:true }); }
+  try { const token = sealToken(key); await db.batch([db.delete(mcpConnections).where(and(eq(mcpConnections.userId, auth.user.id), eq(mcpConnections.vendor, 'fatgrid'))), db.insert(mcpConnections).values({ userId: auth.user.id, vendor:'fatgrid', name:'FatGrid', baseUrl:endpoint, transport:'https_api', authToken:token, enabled:true })]); return ok({ connected:true }); }
   catch { return bad('Could not save the FatGrid key. Ensure AUTH_SECRET is configured.', 500); }
 }
 export async function DELETE() { const auth=await requireApiUser(); if ('error' in auth) return auth.error; await db.delete(mcpConnections).where(and(eq(mcpConnections.userId,auth.user.id),eq(mcpConnections.vendor,'fatgrid'))); return ok({connected:false}); }

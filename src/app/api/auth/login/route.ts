@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const password = String(body.password ?? "");
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host !== req.headers.get("host")) return bad("Cross-origin request denied.", 403);
-  if (process.env.VERCEL && !(await allowAuthAttempt("login-ip", req.headers.get("x-vercel-forwarded-for") || "unknown", 60))) return bad("Too many attempts. Try again later.", 429);
+  if (req.headers.get("cf-connecting-ip") && !(await allowAuthAttempt("login-ip", req.headers.get("cf-connecting-ip")!, 60))) return bad("Too many attempts. Try again later.", 429);
   if (!email || password.length > 256 || !(await allowAuthAttempt("login", email))) return bad("Too many attempts. Try again later.", 429);
   const user = await userByEmail(email);
   if (!user || user.role === "guest" || ["analyst@parasitecheck.io", "guest@parasitecheck.local"].includes(email) || !verifyPassword(password, user.passwordHash)) {

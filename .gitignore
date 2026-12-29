@@ -9,3 +9,8 @@ tests/.vercel-test-users.json
 profile-mobile.png
 
 .next-check*/
+/dist/
+.vinext/
+.cloudflare/
+.dev.vars*
+
