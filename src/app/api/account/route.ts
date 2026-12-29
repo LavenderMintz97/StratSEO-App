@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { backlinks, mcpConnections, parasiteTargets, projects, scans, users, authSessions, checkerResults } from "@/db/schema";
+import { backlinks, mcpConnections, parasiteTargets, projects, scans, users, authSessions, checkerResults, mfaChallenges } from "@/db/schema";
 import { bad, ok, readJson, requireApiUser } from "@/lib/api-helpers";
 import { allowAuthAttempt, hashPassword, verifyPassword } from "@/lib/auth";
 
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
     if (!row || !verifyPassword(current, row.passwordHash)) return bad("Current password is incorrect.", 403);
     await db.update(users).set({ passwordHash: hashPassword(next) }).where(eq(users.id, auth.user.id));
     await db.delete(authSessions).where(eq(authSessions.userId, auth.user.id));
+    await db.delete(mfaChallenges).where(eq(mfaChallenges.userId, auth.user.id));
     return ok({ rotated: true, signInAgain: true });
   }
 

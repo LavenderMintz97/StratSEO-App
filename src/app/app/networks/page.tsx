@@ -84,7 +84,7 @@ export default async function NetworksPage() {
                     <span className="mono">{c.key}</span>
                   </span>
                 }
-                subtitle={`${c.domains.length} domains · ${c.rows.length} links · avg PBN likelihood ${c.avg}/100 · $${c.rows
+                subtitle={`${c.domains.length} domains · ${c.rows.length} links · avg page review score ${c.avg}/100 · $${c.rows
                   .reduce((s, r) => s + (r.price ?? 0), 0)
                   .toLocaleString()} invested`}
                 right={<VerdictChip verdict={c.avg >= 75 ? "toxic" : c.avg >= 50 ? "risky" : c.avg >= 25 ? "watch" : "clean"} score={c.avg} />}
@@ -165,9 +165,6 @@ export default async function NetworksPage() {
               ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <a className="btn text-[0.78rem]" href="/api/export?format=disavow">
-                <Icon name="download" className="h-4 w-4 text-toxic" /> Download disavow file
-              </a>
               <a className="btn text-[0.78rem]" href="/api/export?format=csv">
                 <Icon name="download" className="h-4 w-4 text-cyan" /> CSV audit
               </a>

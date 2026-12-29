@@ -1,3 +1,4 @@
+import { assessEvidence } from "./assessment";
 import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { backlinks, mcpConnections, parasiteTargets, projects, scans, users } from "@/db/schema";
@@ -174,13 +175,10 @@ export async function listParasite(userId: number, opts: { q?: string; status?: 
   const conds: SQL[] = [eq(parasiteTargets.userId, userId)];
   if (opts.q) conds.push(or(ilike(parasiteTargets.rootDomain, `%${opts.q}%`), ilike(parasiteTargets.name, `%${opts.q}%`), ilike(parasiteTargets.notes, `%${opts.q}%`))!);
   if (opts.status && opts.status !== "all") conds.push(eq(parasiteTargets.status, opts.status));
-  if (opts.verdict && opts.verdict !== "all") conds.push(eq(parasiteTargets.verdict, opts.verdict));
+
   if (opts.category && opts.category !== "all") conds.push(eq(parasiteTargets.category, opts.category));
-  return db
-    .select()
-    .from(parasiteTargets)
-    .where(and(...conds))
-    .orderBy(desc(parasiteTargets.score), asc(parasiteTargets.rootDomain));
+  const records = await db.select().from(parasiteTargets).where(and(...conds)).orderBy(asc(parasiteTargets.rootDomain));
+  return records.map(r=>({...r,...assessEvidence(r.live)})).filter(r=>!opts.verdict||opts.verdict==='all'||r.verdict===opts.verdict).sort((a,b)=>b.score-a.score);
 }
 
 /* ------------------------------------------------------- backlink CRUD */
@@ -299,7 +297,7 @@ export async function rescoreBacklink(id: number, userId: number, live?: LiveSca
     kind: nextLive ? "thorough" : "rescore",
     score: result.score,
     verdict: result.verdict,
-    summary: `PBN likelihood ${result.score}/100 across ${result.factors.length} signals${
+    summary: `Uncalibrated page review score ${result.score}/100 across ${result.factors.length} observations${
       clusters.byIp.get(row.ipBlock ?? "") ? ` · ${clusters.byIp.get(row.ipBlock ?? "")!.length} sources in same C-block` : ""
     }.`,
     findings: { factors: result.factors, recommendations: result.recommendations },
@@ -347,9 +345,10 @@ export async function listBacklinks(userId: number, opts: { q?: string; status?:
   const conds: SQL[] = [eq(backlinks.userId, userId)];
   if (opts.q) conds.push(or(ilike(backlinks.sourceDomain, `%${opts.q}%`), ilike(backlinks.anchorText, `%${opts.q}%`), ilike(backlinks.targetDomain, `%${opts.q}%`))!);
   if (opts.status && opts.status !== "all") conds.push(eq(backlinks.status, opts.status));
-  if (opts.verdict && opts.verdict !== "all") conds.push(eq(backlinks.verdict, opts.verdict));
+
   if (opts.rel && opts.rel !== "all") conds.push(eq(backlinks.rel, opts.rel));
-  return db.select().from(backlinks).where(and(...conds)).orderBy(desc(backlinks.score), asc(backlinks.sourceDomain));
+  const records = await db.select().from(backlinks).where(and(...conds)).orderBy(asc(backlinks.sourceDomain));
+  return records.map(r=>({...r,...assessEvidence((r.metrics as {live?:unknown}|null)?.live)})).filter(r=>!opts.verdict||opts.verdict==='all'||r.verdict===opts.verdict).sort((a,b)=>b.score-a.score);
 }
 
 /* ------------------------------------------------------- mcp configs */
@@ -470,7 +469,7 @@ export async function seedWorkspace(userId: number) {
     const res = scoreParasite(parasiteInputsFromRow(values as ParasiteRow, null));
     await db.insert(parasiteTargets).values({
       ...(values as typeof parasiteTargets.$inferInsert),
-      verdict: parasiteVerdict(res.score),
+      verdict: res.verdict,
       score: res.score,
       factors: res.factors,
       recommendations: res.recommendations,
@@ -540,13 +539,15 @@ function hash(s: string) {
 /* -------------------------------------------------------- dashboard */
 
 export async function dashboardStats(userId: number) {
-  const [parasite, links, scanRows, conns, projRows] = await Promise.all([
+  const [rawParasite, rawLinks, scanRows, conns, projRows] = await Promise.all([
     db.select().from(parasiteTargets).where(eq(parasiteTargets.userId, userId)),
     db.select().from(backlinks).where(eq(backlinks.userId, userId)),
     db.select().from(scans).where(eq(scans.userId, userId)).orderBy(desc(scans.createdAt)).limit(12),
     db.select().from(mcpConnections).where(and(eq(mcpConnections.userId, userId), eq(mcpConnections.vendor, "ahrefs_api"))).orderBy(desc(mcpConnections.id)),
     db.select().from(projects).where(eq(projects.userId, userId)).orderBy(asc(projects.createdAt)),
   ]);
+  const parasite = rawParasite.map(p => ({...p,...assessEvidence(p.live)}));
+  const links = rawLinks.map(l => ({...l,...assessEvidence((l.metrics as {live?:unknown}|null)?.live)}));
   const clusters = await networkClusters(userId);
   const ipClusters = Array.from(clusters.byIp.entries())
     .filter(([, v]) => new Set(v).size >= 2)
@@ -567,8 +568,8 @@ export async function dashboardStats(userId: number) {
     templateClusters,
     parasiteDist: tally(parasite.map((p) => p.verdict)),
     linkDist: tally(links.map((l) => l.verdict)),
-    avgParasite: Math.round(parasite.reduce((s, p) => s + p.score, 0) / Math.max(1, parasite.length)),
-    avgLink: Math.round(links.reduce((s, l) => s + l.score, 0) / Math.max(1, links.length)),
+    avgParasite: Math.round(parasite.filter(p => p.verdict !== "unscored").reduce((s, p) => s + p.score, 0) / Math.max(1, parasite.filter(p => p.verdict !== "unscored").length)),
+    avgLink: Math.round(links.filter(l => l.verdict !== "unscored").reduce((s, l) => s + l.score, 0) / Math.max(1, links.filter(l => l.verdict !== "unscored").length)),
     toxicValueAtRisk: links.filter((l) => l.score >= 60).reduce((s, l) => s + (Number(l.price) || 0), 0),
   };
 }

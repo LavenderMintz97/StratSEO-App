@@ -4,6 +4,7 @@ import { backlinks, mcpConnections, parasiteTargets, projects, scans, users } fr
 import { KV, Panel, Metric, Chip } from "@/components/ui";
 import { DangerZone, ProjectManager } from "@/components/settings-panels";
 import { toProject } from "@/lib/client";
+import { MfaSettings } from "@/components/mfa-settings";
 import { requireUser } from "@/lib/page-helpers";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export default async function SettingsPage() {
         <div className="label">workspace</div>
         <h1 className="mt-1 font-[family-name:var(--font-display)] text-[1.4rem] font-bold tracking-tight">Settings &amp; data controls</h1>
         <p className="mt-1 max-w-2xl text-[0.82rem] leading-relaxed text-mute">
-          Free workspace controls. No account, no password — checks and saved audits are stored in this guest workspace.
+          Manage your private account, workspace and security settings.
         </p>
       </div>
 
@@ -43,11 +44,12 @@ export default async function SettingsPage() {
       </div>
 
       <ProjectManager projects={projs.map(toProject)} />
+      <MfaSettings />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Workspace details">
           <KV k="Workspace" v={user.name} />
-          <KV k="Access" v={<Chip tone="mint">Free · no account</Chip>} />
+          <KV k="Access" v={<Chip tone="mint">Private account</Chip>} />
           <KV k="Role" v={<Chip tone="iris">{user.role.replace(/_/g, " ")}</Chip>} />
           <KV k="Created" v={row ? new Date(row.createdAt).toLocaleDateString() : "—"} />
           <KV k="Storage" v="PostgreSQL via Drizzle ORM" />

@@ -6,7 +6,7 @@ Each registered account has its own private workspace: projects, saved audits, s
 
 Sessions are random, stored as hashes in PostgreSQL, expire after seven days, and are revoked at sign-out or password change. Cookies are HTTP-only, SameSite Strict and Secure in production. Authentication attempts are limited per account in the database. Ahrefs API keys are encrypted with `AUTH_SECRET` and never sent back to the browser.
 
-**Deployment prerequisites:** Signup is currently open and email ownership is not verified. There is no password recovery, MFA, invitation flow, or infrastructure-wide rate limiting. Use a trusted identity provider and restrict signup before a public or client production deployment. Use HTTPS, protect the database, and configure a persistent high-entropy `AUTH_SECRET` of at least 32 characters. Changing this secret makes existing encrypted Ahrefs credentials unreadable. Keep backups and test migrations on a copy first.
+**Deployment prerequisites:** Signup is currently open and email ownership is not verified. Password recovery and email verification require a verified sender and are not yet configured. Optional authenticator MFA has been added but needs database-backed end-to-end testing before release. There is no invitation flow or infrastructure-wide rate limiting. Use a trusted identity provider and restrict signup before a public or client production deployment. Use HTTPS, protect the database, and configure a persistent high-entropy `AUTH_SECRET` of at least 32 characters. Changing this secret makes existing encrypted Ahrefs credentials unreadable. Keep backups and test migrations on a copy first.
 
 ## Local setup
 
@@ -30,3 +30,7 @@ For domain-wide outbound statistics, use the saved Ahrefs API v3 connection or c
 To compare publisher placement prices, generate a FatGrid API key from FatGrid profile settings, then save it in Link farm checker. The key is encrypted per account with `AUTH_SECRET`; it is never returned by the application. A lookup uses the documented `POST /api/public/search-domains` endpoint. Each requested domain consumes a FatGrid unit, including a domain with no matching listing. The app shows marketplace price separately from FatGrid selling price and preserves offer type and update time when provided. Prices and availability can change. The app does not order or purchase placements.
 
 Sources: https://fatgrid.com/blog/api-access-instructions/ and https://docs.ahrefs.com/en/mcp/docs/introduction.
+
+## Review and evidence updates
+
+Disavow exports require explicit manual selection for a single site origin and contain source-page URLs. Scores are uncalibrated review indicators and cannot establish that a link is harmful. Ahrefs fields record their source, scope, and observation time where available; older values may have unknown provenance. Link monitoring reflects on-demand static HTML checks, not scheduled or rendered-browser monitoring. Apply migrations 003 and 004 only after testing on an isolated database copy.

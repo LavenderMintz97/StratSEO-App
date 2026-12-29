@@ -7,3 +7,5 @@ node_modules/
 # Local test artifacts
 tests/.vercel-test-users.json
 profile-mobile.png
+
+.next-check*/

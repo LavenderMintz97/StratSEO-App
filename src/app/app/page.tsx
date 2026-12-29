@@ -56,13 +56,13 @@ export default async function OverviewPage() {
           <Metric label="Publishers tracked" value={targets.length} sub={`${targets.filter((t) => t.live).length} deep-crawled`} tone="cyan" />
           <Metric label="Backlinks tracked" value={backlinkViews.length} sub={`${backlinkViews.filter((l) => l.score >= 60).length} flagged for review`} tone="ember" />
           <Metric label="Avg parasite risk" value={avgParasite} sub={`/100 across ${targets.length} domains`} tone={scoreTone(avgParasite)} />
-          <Metric label="Avg PBN likelihood" value={avgLink} sub={`${moneyAnchorShare}% money anchors`} tone={scoreTone(avgLink)} />
-          <Metric label="Spend at risk" value={`$${toxicValueAtRisk.toLocaleString()}`} sub="on links scoring ≥ 60" tone="toxic" />
+          <Metric label="Avg page review score" value={avgLink} sub={`${moneyAnchorShare}% money anchors`} tone={scoreTone(avgLink)} />
+          <Metric label="Spend on flagged links" value={`$${toxicValueAtRisk.toLocaleString()}`} sub="review indicators ≥ 60; not a loss estimate" tone="toxic" />
         </div>
       </section>
 
       {empty ? (
-        <Panel title="No audit data yet" subtitle="Create your first parasite target and backlink, or load a seeded analyst workspace with a realistic clustered PBN footprint.">
+        <Panel title="No audit data yet" subtitle="Create your first parasite target and backlink, or load a synthetic example workspace. Example records are invented and are not live backlink data.">
           <div className="flex flex-wrap items-center gap-3">
             <SeedAction />
             <Link href="/app/parasite/new" className="btn text-[0.8rem]">
@@ -99,7 +99,7 @@ export default async function OverviewPage() {
             </ul>
           </Panel>
 
-          <Panel title="Link profile risk" subtitle="PBN likelihood verdicts across acquired links">
+          <Panel title="Link profile risk" subtitle="Uncalibrated page-review indicators across tracked links">
             <StackBar
               height={12}
               segments={[
@@ -193,8 +193,8 @@ export default async function OverviewPage() {
         </Panel>
 
         <Panel
-          title="Most PBN-like links"
-          subtitle="Highest-likelihood purchased inventory in the current graph"
+          title="Links with the most review signals"
+          subtitle="Page-level signals to investigate; not proof of a network"
           right={
             <Link href="/app/backlinks" className="btn !py-1.5 text-[0.72rem]">
               Open checker

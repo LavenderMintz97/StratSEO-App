@@ -1,3 +1,5 @@
+import { assessEvidence } from "@/lib/assessment";
+import { mergeMetricProvenance } from "@/lib/provenance";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { backlinks, projects, scans } from "@/db/schema";
@@ -27,7 +29,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   const siblings = row.ipBlock ? clusters.byIp.get(row.ipBlock) ?? [] : [];
   const templateSiblings = row.templateHash ? clusters.byTemplate.get(row.templateHash) ?? [] : [];
   const project = row.projectId ? (await db.select().from(projects).where(eq(projects.id, row.projectId)).limit(1))[0] ?? null : null;
-  return ok({ backlink: row, history, siblings: Array.from(new Set(siblings)), templateSiblings: Array.from(new Set(templateSiblings)), project });
+  return ok({ backlink: { ...row, ...assessEvidence((row.metrics as {live?:unknown}|null)?.live) }, history, siblings: Array.from(new Set(siblings)), templateSiblings: Array.from(new Set(templateSiblings)), project });
 }
 
 export async function PATCH(req: Request, ctx: Ctx) {
@@ -39,7 +41,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const body = await readJson(req);
   if (!(await validProjectAccess(body.projectId, auth.user.id))) return bad("Project is not in your workspace.", 403);
   const patch = buildBacklinkPatch(body);
-  await db.update(backlinks).set({ ...patch, updatedAt: new Date() }).where(eq(backlinks.id, existing.id));
+  await db.update(backlinks).set({ ...patch, metricProvenance: mergeMetricProvenance(existing.metricProvenance, patch, "manual", "analyst-entered", new Date().toISOString(), existing), updatedAt: new Date() }).where(eq(backlinks.id, existing.id));
   const updated = await rescoreBacklink(existing.id, auth.user.id);
   await rescoreAllBacklinks(auth.user.id); // cluster topology may have changed
   return ok(updated);

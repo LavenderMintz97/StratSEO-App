@@ -1,3 +1,5 @@
+import { assessEvidence } from "@/lib/assessment";
+import { mergeMetricProvenance } from "@/lib/provenance";
 import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -27,7 +29,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   const project = row.projectId
     ? (await db.select().from(projects).where(eq(projects.id, row.projectId)).limit(1))[0] ?? null
     : null;
-  return ok({ target: row, history, project });
+  return ok({ target: { ...row, ...assessEvidence(row.live) }, history, project });
 }
 
 export async function PATCH(req: Request, ctx: Ctx) {
@@ -43,7 +45,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const merged = { ...existing, ...patch } as typeof parasiteTargets.$inferSelect;
   await db
     .update(parasiteTargets)
-    .set({ ...patch, updatedAt: new Date() })
+    .set({ ...patch, metricProvenance: mergeMetricProvenance(existing.metricProvenance, patch, "manual", "analyst-entered", new Date().toISOString(), existing), updatedAt: new Date() })
     .where(eq(parasiteTargets.id, existing.id));
 
   const updated = await rescoreParasite(existing.id, auth.user.id);

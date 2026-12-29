@@ -46,7 +46,7 @@ export default async function BacklinksPage({ searchParams }: { searchParams: Pr
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Metric label="Links tracked" value={rows.length} sub={`${rows.filter((r) => r.live?.ok).length} crawled`} tone="cyan" />
         <Metric label="Mean PBN likelihood" value={avg} sub="/100" tone={avg > 60 ? "toxic" : avg > 40 ? "amber" : "mint"} />
-        <Metric label="Disavow-grade" value={dist.toxic ?? 0} sub={`+ ${dist.risky ?? 0} risky`} tone="ember" />
+        <Metric label="More indicators to review" value={dist.toxic ?? 0} sub={`+ ${dist.risky ?? 0} additional review`} tone="ember" />
         <Metric label="Exact-match anchors" value={`${exactShare}%`} sub="of tracked links" tone={exactShare > 40 ? "toxic" : "mint"} />
         <Metric label="Spend at risk" value={`$${wasted.toLocaleString()}`} sub={`of $${spend.toLocaleString()} invested`} tone="toxic" />
       </div>

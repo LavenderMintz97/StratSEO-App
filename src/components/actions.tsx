@@ -195,7 +195,7 @@ export function SeedAction() {
   return (
     <span className="inline-flex items-center gap-2">
       <button className="btn text-[0.78rem]" onClick={run} disabled={busy}>
-        <Icon name="layers" className="h-3.5 w-3.5 text-mint" /> {busy ? "Loading…" : "Load sample workspace"}
+        <Icon name="layers" className="h-3.5 w-3.5 text-mint" /> {busy ? "Loading…" : "Load synthetic examples"}
       </button>
       {msg && <span className="mono text-[0.68rem] text-dim">{msg}</span>}
     </span>

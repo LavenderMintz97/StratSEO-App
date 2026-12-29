@@ -43,6 +43,17 @@ export const checkerResults = pgTable("checker_results", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
+export const mfaSettings = pgTable("mfa_settings", {
+  userId: integer("user_id").primaryKey().references(()=>users.id,{onDelete:"cascade"}),
+  secret: text("secret").notNull(), enabled: boolean("enabled").notNull().default(false),
+  setupExpiresAt: timestamp("setup_expires_at",{withTimezone:true}),
+  lastCounter: integer("last_counter"), recoveryHashes: jsonb("recovery_hashes"),
+});
+export const mfaChallenges = pgTable("mfa_challenges", {
+  tokenHash: text("token_hash").primaryKey(), userId: integer("user_id").notNull().references(()=>users.id,{onDelete:"cascade"}),
+  expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
+});
+
 /* --------------------------------------------------------------- projects */
 
 export const projects = pgTable("projects", {
@@ -77,6 +88,7 @@ export const parasiteTargets = pgTable("parasite_targets", {
   citationFlow: numeric("citation_flow"),
   referringDomains: numeric("referring_domains"),
   monthlyTraffic: numeric("monthly_traffic"),
+  metricProvenance: jsonb("metric_provenance"),
   trafficValue: numeric("traffic_value"),
   ageYears: numeric("age_years"),
   dofollowRatio: numeric("dofollow_ratio"),
@@ -122,6 +134,7 @@ export const backlinks = pgTable("backlinks", {
   spamScore: numeric("spam_score"),
   referringDomains: numeric("referring_domains"),
   monthlyTraffic: numeric("monthly_traffic"),
+  metricProvenance: jsonb("metric_provenance"),
   dofollowPages: numeric("dofollow_pages"),
   siteWide: boolean("site_wide").default(false),
   indexed: boolean("indexed").default(true),

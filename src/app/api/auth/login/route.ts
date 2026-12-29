@@ -1,3 +1,7 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { mfaSettings } from "@/db/schema";
+import { startMfaChallenge } from "@/lib/mfa";
 import { NextResponse } from "next/server";
 import { allowAuthAttempt, setSessionCookie, toSafeUser, verifyPassword } from "@/lib/auth";
 import { bad, readJson } from "@/lib/api-helpers";
@@ -17,6 +21,8 @@ export async function POST(req: Request) {
   if (!user || user.role === "guest" || ["analyst@parasitecheck.io", "guest@parasitecheck.local"].includes(email) || !verifyPassword(password, user.passwordHash)) {
     return bad("Email or password is incorrect.", 401);
   }
+  const [mfa] = await db.select({enabled:mfaSettings.enabled}).from(mfaSettings).where(eq(mfaSettings.userId,user.id)).limit(1);
+  if(mfa?.enabled){await startMfaChallenge(user.id);return NextResponse.json({ok:true,mfaRequired:true});}
   await setSessionCookie(user.id);
   return NextResponse.json({ ok: true, user: toSafeUser(user) });
 }

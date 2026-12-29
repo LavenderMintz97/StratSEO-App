@@ -1,3 +1,4 @@
+import { MetricSources } from "@/components/metric-sources";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -41,7 +42,7 @@ export default async function BacklinkDetailPage({ params }: { params: Promise<{
 
   const l = toBacklink(row);
   const verdict = VERDICTS[l.verdict] ?? VERDICTS.unscored;
-  const demand = l.dr ? (l.monthlyTraffic ?? 0) / Math.max(1, l.dr) : null;
+  const demand = l.dr && l.monthlyTraffic !== null ? l.monthlyTraffic / Math.max(1, l.dr) : null;
 
   return (
     <div className="space-y-4">
@@ -58,7 +59,7 @@ export default async function BacklinkDetailPage({ params }: { params: Promise<{
             <Chip tone="mute">{l.placement.replace(/_/g, " ")}</Chip>
             <Chip tone={l.rel === "dofollow" ? "amber" : "mint"}>{l.rel}</Chip>
             <Chip tone={l.siteWide ? "ember" : "mute"}>{l.siteWide ? "site-wide" : "in-page"}</Chip>
-            <Chip tone={l.indexed == null ? "mute" : l.indexed ? "mint" : "toxic"}>{l.indexed == null ? "indexation not verified" : l.indexed ? "indexed" : "not indexed"}</Chip>
+            <Chip tone={l.indexed == null ? "mute" : l.indexed ? "mint" : "toxic"}>{l.indexed == null ? "indexation not verified" : l.indexed ? "indexed (manually reported)" : "not indexed (manually reported)"}</Chip>
             <span className="mono text-[0.7rem] text-dim">last check {ago(l.lastCheckedAt)} · added {ago(l.createdAt)}</span>
           </div>
         </div>
@@ -72,15 +73,16 @@ export default async function BacklinkDetailPage({ params }: { params: Promise<{
       <section className="panel p-5">
         <div className="grid gap-5 lg:grid-cols-[180px_1fr]">
           <div className="flex flex-col items-center gap-2">
-            <ScoreRing score={l.score} size={120} stroke={9} />
-            <div className="label">PBN likelihood</div>
+            {l.verdict === "unscored" ? <span className="text-mute">Not scored</span> : <ScoreRing score={l.score} size={120} stroke={9} />}
+            <div className="label">Page review indicators</div>
             <p className="mt-1 text-center text-[0.76rem] leading-relaxed text-mute">{VERDICT_BLOBS[l.verdict]}</p>
           </div>
           <div className="space-y-4">
+            <MetricSources data={l.metricProvenance} />
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <Metric label="DR" value={fmt(l.dr)} sub={`UR ${fmt(l.ur)}`} tone="cyan" />
               <Metric label="Spam" value={fmt(l.spamScore)} sub="of 30" tone={(l.spamScore ?? 0) >= 18 ? "toxic" : "mint"} />
-              <Metric label="Traffic" value={fmt(l.monthlyTraffic)} sub={demand !== null ? `${demand.toFixed(1)}/DR` : "—"} tone={demand !== null && demand < 1 ? "ember" : "mint"} />
+              <Metric label="Organic traffic estimate" value={fmt(l.monthlyTraffic)} sub={demand !== null ? `${demand.toFixed(1)}/DR` : "—"} tone={demand !== null && demand < 1 ? "ember" : "mint"} />
               <Metric label="Ref domains" value={fmt(l.referringDomains)} sub={`rank ${fmt(l.ahrefsRank)}`} tone="iris" />
               <Metric label="Price" value={l.price !== null ? `$${fmt(l.price)}` : "—"} sub={l.status} tone={l.score >= 60 ? "toxic" : "mint"} />
               <Metric label="Index churn" value={fmt(l.seenCount)} sub="times seen" tone={(l.seenCount ?? 99) < 7 ? "ember" : "mint"} />
@@ -108,13 +110,14 @@ export default async function BacklinkDetailPage({ params }: { params: Promise<{
             </div>
 
             <div>
-              <div className="label mb-2">Weighted factor contribution</div>
+              <div className="label mb-2">Uncalibrated page observations</div>
               <FactorList factors={l.factors} />
             </div>
           </div>
         </div>
       </section>
 
+      {l.monitoring && <Panel title="Latest link recheck" subtitle={`Observed ${new Date(l.monitoring.last.checkedAt).toLocaleString()} · static HTML`}><p className="text-sm text-mute">{l.monitoring.previous ? (l.monitoring.changes.length ? l.monitoring.changes.join(" ") : "No changes observed in the checked attributes.") : "Baseline recorded. Run another check to compare."}</p>{l.monitoring.last.candidateDestinations.length>0&&<ul className="mt-2 text-xs text-mute">{l.monitoring.last.candidateDestinations.map(x=><li className="break-all" key={x}>{x}</li>)}</ul>}<p className="mt-2 text-xs text-dim">Not observed does not prove removal. JavaScript-rendered links are not checked; destination candidates use the first 200 observed links.</p></Panel>}
       <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
         <LiveCrawlReport live={l.live} url={l.sourceUrl} />
 

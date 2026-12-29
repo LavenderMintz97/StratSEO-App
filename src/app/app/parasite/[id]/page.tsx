@@ -1,3 +1,4 @@
+import { MetricSources } from "@/components/metric-sources";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -71,21 +72,22 @@ export default async function ParasiteDetailPage({ params }: { params: Promise<{
       <section className="panel p-5">
         <div className="grid gap-5 lg:grid-cols-[180px_1fr]">
           <div className="flex flex-col items-center gap-2">
-            <ScoreRing score={t.score} size={120} stroke={9} />
-            <div className="label">parasite risk</div>
+            {t.verdict === "unscored" ? <span className="text-mute">Not scored</span> : <ScoreRing score={t.score} size={120} stroke={9} />}
+            <div className="label">page review indicators</div>
             <p className="mt-1 text-center text-[0.76rem] leading-relaxed text-mute">{VERDICT_BLOBS[t.verdict]}</p>
           </div>
           <div className="space-y-4">
+            <MetricSources data={t.metricProvenance} />
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <Metric label="DR" value={fmt(t.dr)} sub={`UR ${fmt(t.ur)}`} tone="cyan" />
               <Metric label="Spam Score" value={fmt(t.spamScore)} sub="manual input, not Ahrefs" tone={(t.spamScore ?? 0) >= 18 ? "toxic" : "mint"} />
-              <Metric label="Monthly traffic" value={fmt(t.monthlyTraffic)} sub={demand !== null ? `${demand.toFixed(1)} visits / DR` : "no demand data"} tone={demand !== null && demand < 2 ? "ember" : "mint"} />
+              <Metric label="Organic traffic estimate" value={fmt(t.monthlyTraffic)} sub={demand !== null ? `${demand.toFixed(1)} estimated visits / DR` : "no demand data"} tone={demand !== null && demand < 2 ? "ember" : "mint"} />
               <Metric label="Domain age" value={t.ageYears !== null ? `${t.ageYears}y` : "—"} sub={t.cms ?? "platform unknown"} tone={t.ageYears !== null && t.ageYears < 2 ? "amber" : "mint"} />
               <Metric label="Ref domains" value={fmt(t.referringDomains)} sub={`dofollow out ${fmt(t.dofollowRatio)}%`} tone="iris" />
             </div>
 
             <div>
-              <div className="label mb-2">Weighted factor contribution</div>
+              <div className="label mb-2">Uncalibrated page observations</div>
               <FactorList factors={t.factors} />
             </div>
           </div>

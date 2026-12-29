@@ -6,6 +6,7 @@ import { buildToolPlan, extractMetrics, fetchAhrefsMetrics } from '@/lib/mcp';
 import { openToken } from '@/lib/secrets';
 import { rescoreBacklink, rescoreParasite, recordScan } from '@/lib/repo';
 import { ipBlockOf } from '@/lib/scoring';
+import { mergeMetricProvenance } from '@/lib/provenance';
 export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   const auth = await requireApiUser(); if ('error' in auth) return auth.error;
@@ -32,8 +33,9 @@ export async function POST(req: Request) {
     }
     const source = isImport ? 'ahrefs-import' : 'ahrefs-api';
     const patch = { dr: metrics.dr === undefined ? undefined : String(metrics.dr), ur: metrics.ur === undefined ? undefined : String(metrics.ur), referringDomains: metrics.refdomains === undefined ? undefined : String(metrics.refdomains), monthlyTraffic: metrics.traffic === undefined ? undefined : String(metrics.traffic), source, updatedAt: new Date() };
-    if (isParasite) await db.update(parasiteTargets).set(patch).where(eq(parasiteTargets.id, id));
-    else await db.update(backlinks).set({ ...patch, ...(metrics.ip ? { ipBlock: ipBlockOf(metrics.ip) } : {}) }).where(eq(backlinks.id, id));
+    const metricProvenance = mergeMetricProvenance(row.metricProvenance, patch, source, 'domain and subdomains');
+    if (isParasite) await db.update(parasiteTargets).set({ ...patch, metricProvenance }).where(eq(parasiteTargets.id, id));
+    else await db.update(backlinks).set({ ...patch, metricProvenance, ...(metrics.ip ? { ipBlock: ipBlockOf(metrics.ip) } : {}) }).where(eq(backlinks.id, id));
     const updated = isParasite ? await rescoreParasite(id, auth.user.id) : await rescoreBacklink(id, auth.user.id);
     const note = isImport ? 'User-imported Ahrefs MCP/API metrics applied. Import provenance is not independently verified.' : 'Live Ahrefs API v3 metrics applied.';
     await recordScan({ userId: auth.user.id, entityType: isParasite ? 'parasite' : 'backlink', entityId: id, entityLabel: domain, kind: 'ahrefs', score: updated?.score ?? 0, verdict: updated?.verdict ?? 'unscored', summary: note, findings: { metrics, source } });

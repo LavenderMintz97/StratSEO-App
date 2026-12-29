@@ -74,7 +74,7 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
           <section className="install-dialog" role="dialog" aria-modal="true" aria-labelledby="install-title" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="label">Free · no account</p>
+                <p className="label">Private account</p>
                 <h2 id="install-title" className="mt-2 font-[family-name:var(--font-display)] text-xl font-semibold text-fog">Install ParasiteCheck</h2>
               </div>
               <button type="button" className="btn btn-ghost !px-2" onClick={() => setHelp(false)} aria-label="Close install instructions">×</button>

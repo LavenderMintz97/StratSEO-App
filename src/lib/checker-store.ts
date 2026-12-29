@@ -1,3 +1,4 @@
+import { compareObservation, type Observation } from "./monitoring";
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { backlinks, checkerResults, parasiteTargets, scans } from '@/db/schema';
@@ -46,7 +47,9 @@ async function persistCheckedResult(tx: Transaction, result: CheckerResult, user
       const targetUrl = result.targetUrl!;
       const [existing] = await tx.select().from(backlinks).where(and(eq(backlinks.userId, userId), eq(backlinks.sourceUrl, result.url), eq(backlinks.targetUrl, targetUrl))).limit(1);
       const link = result.backlink?.matches[0];
-      const values = { sourceUrl: result.url, sourceDomain: result.domain, targetUrl, targetDomain: new URL(targetUrl).hostname.replace(/^www\./, ''), anchorText: link?.anchor ?? '', anchorType: 'unknown', placement: link?.placement ?? 'unknown', rel: link?.rel ?? 'unknown', cms: result.live.cmsGuess, ipBlock: result.network.ipBlock, indexed: null, siteWide: null, score: result.score, verdict: result.verdict, factors, flags: result.checks.filter(c => c.status === 'review').map(c => c.title), source: 'live-crawl', metrics: { live: result.live, recommendations, checker: result, linkState: { found: result.backlink?.found ?? false, inAnchorCount: result.backlink?.matches.length ?? 0, context: result.live.title } }, lastCheckedAt: new Date(), updatedAt: new Date() };
+      const priorMetrics = (existing?.metrics ?? {}) as {monitoring?:{last?:Observation}};
+      const monitoring = compareObservation(result, priorMetrics.monitoring?.last ?? null, existing?.anchorText ?? "");
+      const values = { sourceUrl: result.url, sourceDomain: result.domain, targetUrl, targetDomain: new URL(targetUrl).hostname.replace(/^www\./, ''), anchorText: link?.anchor ?? '', anchorType: 'unknown', placement: link?.placement ?? 'unknown', rel: link?.rel ?? 'unknown', cms: result.live.cmsGuess, ipBlock: result.network.ipBlock, indexed: null, siteWide: null, score: result.score, verdict: result.verdict, factors, flags: result.checks.filter(c => c.status === 'review').map(c => c.title), source: 'live-crawl', metrics: { ...priorMetrics, monitoring, live: result.live, recommendations, checker: result, linkState: { found: result.backlink?.found ?? false, inAnchorCount: result.backlink?.matches.length ?? 0, context: result.live.title } }, lastCheckedAt: new Date(), updatedAt: new Date() };
       const [row] = existing
         ? await tx.update(backlinks).set(values).where(eq(backlinks.id, existing.id)).returning({ id: backlinks.id })
         : await tx.insert(backlinks).values({ ...values, userId, status: result.backlink?.found ? 'live' : 'candidate' }).returning({ id: backlinks.id });

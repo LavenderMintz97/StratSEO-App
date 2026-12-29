@@ -46,13 +46,10 @@ test('rejects private, reserved, credentialed and non-web destinations', () => {
   for (const url of ['http://localhost', 'http://127.0.0.1', 'http://0x7f000001', 'http://169.254.169.254/', 'http://[::1]', 'http://[::ffff:127.0.0.1]', 'http://192.168.0.1/', 'http://198.51.100.4', 'file:///etc/passwd', 'https://user:pass@example.com', 'https://example.com:5432']) assert.throws(() => normalizePublicUrl(url), url);
   assert.equal(normalizePublicUrl('example.com/path').href, 'https://example.com/path');
 });
-test('normalizes legacy weighted scores to 0–100', () => {
-  const risky = scoreBacklink({ dr: 60, monthlyTraffic: 0, spamScore: 27, anchorType: 'exact', anchorText: 'buy backlinks', placement: 'footer', rel: 'dofollow', siteWide: true, indexed: false });
-  const clean = scoreBacklink({ dr: 80, monthlyTraffic: 100000, spamScore: 0, anchorType: 'branded', placement: 'content', rel: 'sponsored', referringDomains: 1000 });
-  assert.ok(risky.score >= 60 && risky.score <= 100);
-  assert.ok(clean.score < 35 && clean.score < risky.score);
+test('does not score unsupported legacy metrics without page evidence', () => {
+  const b = scoreBacklink({ dr: 60, monthlyTraffic: 0, spamScore: 27, anchorType: 'exact', anchorText: 'buy backlinks', placement: 'footer', rel: 'dofollow', siteWide: true, indexed: false });
   const p = scoreParasite({ category: 'forum', dr: 60, spamScore: 25, monthlyTraffic: 0, ageYears: 1 });
-  assert.ok(p.score > 50 && p.score <= 100);
+  assert.equal(b.verdict, 'unscored'); assert.equal(p.verdict, 'unscored');
 });
 test('imports documented Ahrefs fields without inventing a spam score', () => {
   const values = extractMetrics({ targets: [{ url: 'https://example.com/', domain_rating: 45, org_traffic: 2500, refdomains: 80, url_rating: 12 }] }, 'example.com');

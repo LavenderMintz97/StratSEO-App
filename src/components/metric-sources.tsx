@@ -1,0 +1,5 @@
+type Evidence = Record<string,{source:string;scope:string;observedAt:string}> | null;
+export function MetricSources({data}:{data:Evidence}) {
+ const fields=[['dr','Domain Rating'],['ur','URL Rating'],['referringDomains','Referring domains'],['monthlyTraffic','Organic traffic estimate']] as const;
+ return <div className="panel-flat p-3"><div className="label">Metric sources & freshness</div><ul className="mt-2 space-y-1 text-xs leading-5 text-mute">{fields.map(([key,label])=>{const e=data?.[key];const date=e?.observedAt?new Date(e.observedAt):null;return <li key={key}><strong className="text-fog">{label}:</strong> {e?`${e.source==='ahrefs-import'?'User-imported Ahrefs result (unverified)':e.source==='ahrefs-api'?'Ahrefs API':'Manual entry'} · ${e.scope} · ${date&&!Number.isNaN(date.valueOf())?date.toLocaleString():'date unknown'}`:'Source and date not recorded'}</li>})}</ul><p className="mt-2 text-xs text-dim">Ahrefs organic traffic is an estimate, not measured visits. Homepage UR and domain DR have different scopes.</p></div>;
+}

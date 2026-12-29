@@ -9,11 +9,11 @@ test('saved page evidence survives a metric-free edit without arbitrary extra ri
 });
 test('extra known metric evidence is explicit and bounded', () => {
   const result = scoreParasite({ category: 'website', live, dr: 60, monthlyTraffic: 0 });
-  assert.equal(result.score, 16);
-  assert(result.factors.some(f => f.key === 'metric-demand'));
+  assert.equal(result.score, 8);
+  assert(!result.factors.some(f => f.key === 'metric-demand'));
 });
 test('network evidence is replaced rather than counted twice', () => {
   const result = scoreBacklink({ live, cluster: { sameIp: 3, sameTemplate: 0, sameCms: 0, sameRegistrar: 0, sharedDomainCount: 3 } });
-  assert.equal(result.score, 14);
+  assert.equal(result.score, 8);
   assert.equal(result.factors.filter(f => f.key === 'network').length, 1);
 });

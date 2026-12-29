@@ -1,3 +1,4 @@
+import { mergeMetricProvenance } from "@/lib/provenance";
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
   } catch (error) {
     return bad(error instanceof Error ? error.message : "Crawl failed. No record was created.", 422);
   }
-  const values = { ...patch, userId: auth.user.id, source: "manual" } as typeof parasiteTargets.$inferInsert;
+  const values = { ...patch, metricProvenance: mergeMetricProvenance(null, patch, "manual", "analyst-entered"), userId: auth.user.id, source: "manual" } as typeof parasiteTargets.$inferInsert;
   const res = scoreParasite(parasiteInputsFromRow(values as unknown as ParasiteRow, live));
 
   const created = await db
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     .values({
       ...values,
       score: res.score,
-      verdict: parasiteVerdict(res.score),
+      verdict: res.verdict,
       factors: res.factors,
       recommendations: res.recommendations,
       live: live ?? null,
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
     entityLabel: row.rootDomain,
     kind: live ? "thorough" : "quick",
     score: res.score,
-    verdict: parasiteVerdict(res.score),
+    verdict: res.verdict,
     summary: live
       ? `Created with deep crawl of ${live.finalUrl} (${live.status ?? "n/a"}, ${live.wordCount} words).`
       : "Created from manual metric entry — deep crawl pending.",

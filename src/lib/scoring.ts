@@ -1,3 +1,4 @@
+import { assessEvidence } from "./assessment";
 /* ---------------------------------------------------------------------------
  * Parasite & PBN scoring engine
  * Deterministic, explainable heuristics used by both the API and the UI.
@@ -39,10 +40,10 @@ export function parasiteVerdict(score: number): Verdict {
 
 export const VERDICT_META: Record<Verdict, { label: string; tone: string; blurb: string }> = {
   unscored: { label: "Unscored", tone: "mute", blurb: "No audit has been run on this entity yet." },
-  clean: { label: "Editorially clean", tone: "mint", blurb: "Safe for outreach placement / link acquisition." },
-  watch: { label: "Watch list", tone: "amber", blurb: "Usable with editorial guardrails and monitoring." },
-  risky: { label: "High parasite risk", tone: "ember", blurb: "Elevated deindex / footer-jelly risk. Limit money anchors." },
-  toxic: { label: "Toxic / PBN-grade", tone: "toxic", blurb: "Disavow-grade. Do not pass link equity from this source." },
+  clean: { label: "Few observed signals", tone: "mint", blurb: "Limited page evidence does not establish editorial quality." },
+  watch: { label: "Watch list", tone: "amber", blurb: "Some observed indicators merit manual review." },
+  risky: { label: "More indicators", tone: "ember", blurb: "Review observed evidence in context; this is not a prediction." },
+  toxic: { label: "More signals to review", tone: "toxic", blurb: "Review the evidence; this is not proof of a PBN." },
 };
 
 /* ----------------------------------------------------- spam term lexicons */
@@ -270,24 +271,6 @@ export async function runThoroughScan(url: string, _timeoutMs = 12000, _probe: s
 }
 
 /** Preserve the measured page score; enrich only with supplied, named evidence. */
-function scoreLiveEvidence(live: LiveScan, input: { dr?: unknown; monthlyTraffic?: unknown; spamScore?: unknown; manualFlags?: string[]; cluster?: { sameIp: number; sameTemplate: number } }): ScoreResult {
-  const factors: Factor[] = (live.evidence ?? []).map(e => ({ key: e.id, label: e.title, impact: e.points ? 100 : 0, weight: e.points, points: e.points, detail: e.detail, severity: e.points >= 15 ? "high" : e.status === "review" ? "medium" : e.status === "info" ? "info" : "low" }));
-  const add = (key: string, label: string, points: number, detail: string) => factors.push({ key, label, impact: 100, weight: points, points, detail, severity: points >= 15 ? "high" : "medium" });
-  const dr = num(input.dr), traffic = num(input.monthlyTraffic), spam = num(input.spamScore);
-  if (dr !== null && traffic !== null && dr >= 40 && traffic / dr < 1) add("metric-demand", "Authority / traffic mismatch", 8, `Imported DR ${dr} and ${traffic} monthly visits warrant review; they do not establish a link network.`);
-  if (spam !== null && spam > 0) add("manual-spam", "Manual spam indicator", Math.round(clamp(spam / 30, 0, 1) * 20), `Analyst-supplied legacy indicator ${spam}/30. This is not an Ahrefs metric.`);
-  for (const [index, flag] of (input.manualFlags ?? []).slice(0, 10).entries()) add(`manual-flag-${index}`, "Analyst review flag", 3, flag);
-  if (input.cluster) {
-    const network = factors.find(f => f.key === "network");
-    const points = input.cluster.sameIp >= 2 ? Math.min(8, input.cluster.sameIp * 2) : 0;
-    if (network) Object.assign(network, { points, weight: points, impact: points ? 100 : 0, detail: `${input.cluster.sameIp} other tracked domains share this IP block. Shared hosting and CDNs do not prove common ownership.`, severity: points ? "medium" : "info" });
-  }
-  const score = Math.round(clamp(factors.reduce((sum, f) => sum + f.points, 0)));
-  const recommendations = factors.filter(f => f.severity === "high" || f.severity === "medium").map(f => f.detail);
-  recommendations.push("Page-level evidence is incomplete. Validate editorial relevance and domain history; do not disavow solely on a heuristic score.");
-  return { score, verdict: parasiteVerdict(score), factors, recommendations };
-}
-
 /* ------------------------------------------------- parasite score model */
 
 export type ParasiteInputs = {
@@ -325,122 +308,7 @@ const WEIGHTS = {
   cms: 6,
 } as const;
 
-export function scoreParasite(i: ParasiteInputs): ScoreResult {
-  if (i.live?.ok && i.live.evidence) return scoreLiveEvidence(i.live, i);
-  const factors: Factor[] = [];
-  const recs: string[] = [];
-
-  const push = (key: string, label: string, impact: number, weight: number, detail: string, severity: Factor["severity"]) => {
-    const points = (clamp(impact) / 100) * weight;
-    factors.push({ key, label, impact: clamp(impact), weight, points: Number(points.toFixed(1)), detail, severity });
-  };
-
-  const spam = num(i.spamScore);
-  if (spam === null) push("spam", "Manual spam indicator", 0, WEIGHTS.spam, "No manual spam indicator supplied; this factor is excluded.", "info");
-  else
-    push(
-      "spam",
-      "Manual spam indicator",
-      (spam / 30) * 100,
-      WEIGHTS.spam,
-      `Spam Score ${spam}/30 (${spam >= 20 ? "flagged as spam by third-party models" : spam >= 10 ? "elevated" : "within tolerance"}).`,
-      spam >= 20 ? "high" : spam >= 10 ? "medium" : "low",
-    );
-
-  const tf = num(i.trustFlow);
-  const cf = num(i.citationFlow);
-  if (tf !== null && cf !== null && cf > 0) {
-    const r = tf / cf;
-    push("tfcf", "Trust / Citation Flow ratio", r < 0.35 ? 95 : r < 0.5 ? 70 : r < 0.7 ? 40 : 12, WEIGHTS.tfcf,
-      `TF/CF = ${r.toFixed(2)} — ${r < 0.5 ? "flow without trust, classic link-network signature" : "trust keeps pace with flow"}.`,
-      r < 0.5 ? "high" : "low");
-  } else if (num(i.dr) !== null && num(i.ur) !== null) {
-    const d = num(i.dr) ?? 0;
-    const u = num(i.ur) ?? 0;
-    push("tfcf", "DR / UR balance", d > 0 && u / d < 0.2 ? 78 : 25, WEIGHTS.tfcf,
-      `DR ${d} vs UR ${u} — ${u / (d || 1) < 0.2 ? "domain authority not backed by URL-level authority" : "healthy distribution"}.`,
-      "medium");
-  }
-
-  const dr = num(i.dr);
-  const traffic = num(i.monthlyTraffic);
-  if (dr !== null && traffic !== null && dr > 15) {
-    const perDr = traffic / dr;
-    push("trafficMismatch", "Authority vs traffic mismatch", perDr < 0.4 ? 92 : perDr < 2 ? 62 : perDr < 8 ? 30 : 10, WEIGHTS.trafficMismatch,
-      `${traffic.toLocaleString()} visits against DR ${dr} (${perDr.toFixed(1)} visits per DR pt) — ${perDr < 2 ? "authority looks manufactured" : "traffic corroborates authority"}.`,
-      perDr < 2 ? "high" : "low");
-  }
-
-  const age = num(i.ageYears);
-  if (age !== null) {
-    const mismatch = dr !== null && dr > 40 && age < 2 ? 95 : dr !== null && dr > 25 && age < 3 ? 72 : age < 1 ? 62 : age < 3 ? 32 : 10;
-    push("age", "Domain age integrity", mismatch, WEIGHTS.age,
-      `Registered ${age} year(s)${dr !== null ? ` with DR ${dr}` : ""} — ${mismatch > 60 ? "aged authority does not match the trust profile" : "consistent ageing"}.`,
-      mismatch > 60 ? "high" : "low");
-  }
-
-  const cat = (i.category || "").toLowerCase();
-  const catImpact = HIGH_PARASITE_CATEGORIES.includes(cat) ? 88 : MEDIUM_PARASITE_CATEGORIES.includes(cat) ? 55 : 25;
-  push("category", "Parasite surface class", catImpact, WEIGHTS.category,
-    `Class "${i.category || "uncategorised"}" — ${catImpact > 80 ? "open-injection surfaces historically abused for parasite SEO" : catImpact > 50 ? "contributor or UGC surfaces that are frequently exploited" : "editorially gated"}.`,
-    catImpact > 80 ? "high" : catImpact > 50 ? "medium" : "low");
-
-  const contributor = (i.guestPosts ? 55 : 0) + (i.commentsOpen ? 35 : 0);
-  if (contributor > 0)
-    push("contributor", "Open contribution vectors", contributor, WEIGHTS.contributor,
-      [i.guestPosts && "accepts guest/contributor posts", i.commentsOpen && "comment forms open"].filter(Boolean).join("; ") + ".",
-      contributor > 70 ? "high" : "medium");
-
-  const dofollow = num(i.dofollowRatio);
-  if (dofollow !== null)
-    push("dofollow", "Dofollow link policy", dofollow > 80 ? 78 : dofollow > 55 ? 45 : 15, WEIGHTS.dofollow,
-      `${dofollow}% of outbound links pass equity — ${dofollow > 80 ? "no moderation on link graph" : "governed"}.`, "medium");
-
-  const foreign = num(i.foreignTrafficPct);
-  if (foreign !== null)
-    push("foreign", "Traffic geography mismatch", foreign > 65 ? 85 : foreign > 40 ? 55 : 15, WEIGHTS.foreign,
-      `${foreign}% of traffic from non-target geos — ${foreign > 65 ? "consistent with hijacked/parasite subfolder" : "explainable"}.`, "medium");
-
-  if (i.cms)
-    push("cms", "Platform risk", /wordpress|joomla|drupal/i.test(i.cms) ? 62 : 28, WEIGHTS.cms,
-      `${i.cms} — ${/wordpress|joomla|drupal/i.test(i.cms) ? "highest incidence of hacked-subfolder parasite attacks" : "managed platform"}.`, "low");
-
-  const live = i.live;
-  if (live && live.ok) {
-    push("live", "On-page deep crawl", live.liveScore, WEIGHTS.live,
-      live.flags.length ? live.flags.slice(0, 3).join(" · ") : "Deep crawl found no injection, cloaking or stuffing signatures.",
-      live.liveScore > 60 ? "high" : live.liveScore > 30 ? "medium" : "low");
-  } else if (live && !live.ok) {
-    push("live", "On-page deep crawl", 45, WEIGHTS.live, `Live crawl unavailable (${live.error ?? `HTTP ${live.status}`}) — verify manually.`, "medium");
-  }
-
-  if (live && live.externalDomains.length > 0) {
-    const crossLinkHosts = live.externalDomains.filter((d) => /(blog|press|medium|wordpress|tumblr|wixspace|webflow|sites)/i.test(d));
-    if (crossLinkHosts.length >= 3)
-      push("footprint", "Cross-linking footprint", Math.min(100, crossLinkHosts.length * 12), 8,
-        `${crossLinkHosts.length} links point at other web-2.0 / site-builder hosts.`, "medium");
-  }
-
-  for (const f of i.manualFlags ?? []) {
-    push("manual", "Manual analyst flag", 70, 6, f, "high");
-  }
-
-  const applicable = factors.filter((f) => f.severity !== "info");
-  const weightSum = applicable.reduce((s, f) => s + f.weight, 0) || 1;
-  const earned = applicable.reduce((s, f) => s + f.points, 0);
-  const score = Math.round(clamp((earned / weightSum) * 100));
-  const verdict = parasiteVerdict(score);
-
-  if (verdict === "toxic") recs.push("Disavow at root-domain level and remove any moneyed anchors inherited from this source.");
-  if (verdict === "risky") recs.push("Strip exact-match anchors, request rel=\"sponsored\", and cap placements to 1 per root domain.");
-  if (live?.hasCommentForm) recs.push("Site exposes comment forms — monitor for parasite injection of your brand terms.");
-  if (contributor > 0) recs.push("Contributor surface is open: verify editorial gate before pitching a placement.");
-  if (live && live.hiddenElements >= 3) recs.push("Hidden DOM markup detected — run a rendered-vs-raw cloaking diff.");
-  if (spam !== null && spam >= 20) recs.push("Pull full anchor distribution via Ahrefs MCP `anchor_texts` before any acquisition.");
-  if (!recs.length) recs.push("Proceed with normal editorial standards; re-audit quarterly.");
-
-  return { score, verdict, factors: factors.sort((a, b) => b.points - a.points), recommendations: uniq(recs) };
-}
+export function scoreParasite(i: ParasiteInputs): ScoreResult { return assessEvidence(i.live); }
 
 /* ------------------------------------------------------ PBN score model */
 
@@ -491,104 +359,7 @@ const PLACEMENT_RISK: Record<string, number> = {
   unknown: 50,
 };
 
-export function scoreBacklink(i: PbnInputs): ScoreResult {
-  if (i.live?.ok && i.live.evidence) return scoreLiveEvidence(i.live, i);
-  const factors: Factor[] = [];
-  const recs: string[] = [];
-  const push = (key: string, label: string, impact: number, weight: number, detail: string, severity: Factor["severity"]) => {
-    const points = (clamp(impact) / 100) * weight;
-    factors.push({ key, label, impact: clamp(impact), weight, points: Number(points.toFixed(1)), detail, severity });
-  };
-
-  const spam = num(i.spamScore);
-  push("spam", "Spam Score", spam === null ? 0 : (spam / 30) * 100, 24,
-    spam === null ? "No manual spam indicator supplied; this factor is excluded." : `Spam Score ${spam}/30 on the source root domain.`,
-    spam === null ? "info" : spam >= 18 ? "high" : spam >= 8 ? "medium" : "low");
-
-  const dr = num(i.dr);
-  const traffic = num(i.monthlyTraffic);
-  if (dr !== null && traffic !== null) {
-    const ratio = traffic / Math.max(1, dr);
-    push("trafficMismatch", "Paid-inventory signal (DR vs traffic)", ratio < 0.3 ? 96 : ratio < 1 ? 80 : ratio < 5 ? 45 : 12, 20,
-      `DR ${dr} but only ${traffic} monthly visits — ${ratio < 1 ? "authority not supported by real demand; typical of for-sale PBN inventory" : "traffic profile supports the DR"}.`,
-      ratio < 1 ? "high" : "low");
-  }
-  if (dr !== null) {
-    const rank = num(i.ahrefsRank);
-    if (rank !== null && rank > 6_000_000 && dr > 20)
-      push("rank", "DR / Rank contradiction", 88, 14, `Rank ${rank.toLocaleString()} contradicts DR ${dr} — metric inflation detected.`, "high");
-  }
-  const refs = num(i.referringDomains);
-  if (refs !== null && dr !== null && dr > 25 && refs < 25)
-    push("refs", "Thin refdomain graph", 84, 14, `Only ${refs} referring domains at DR ${dr} — authority is not distributable.`, "high");
-  else if (refs !== null) push("refs", "Refdomain graph depth", refs < 15 ? 72 : refs < 60 ? 42 : 14, 10, `${refs} referring domains on the source root.`, refs < 15 ? "high" : "low");
-
-  const at = (i.anchorType || "unknown").toLowerCase();
-  let anchorImpact = ANCHOR_RISK[at] ?? 45;
-  const anchor = (i.anchorText || "").toLowerCase();
-  const moneyHit = MONEY_ANCHOR_TERMS.some((t) => anchor.includes(t.trim().toLowerCase()));
-  if (moneyHit && at !== "branded") anchorImpact = Math.max(anchorImpact, 90);
-  push("anchor", "Anchor profile", anchorImpact, 18,
-    `"${i.anchorText || "—"}" typed as ${at}${moneyHit ? " and contains a commercial/money term" : ""}.`,
-    anchorImpact > 70 ? "high" : anchorImpact > 45 ? "medium" : "low");
-
-  const place = (i.placement || "unknown").toLowerCase();
-  const placeImpact = PLACEMENT_RISK[place] ?? 50;
-  push("placement", "Link placement", i.siteWide ? Math.max(placeImpact, 90) : placeImpact, 14,
-    `${i.siteWide ? "Site-wide " : ""}${place} placement${i.siteWide ? " on every template page" : ""}.`,
-    placeImpact > 70 ? "high" : placeImpact > 45 ? "medium" : "low");
-
-  const rel = (i.rel || "").toLowerCase();
-  if (rel === "dofollow" || rel === "" || rel === "follow")
-    push("rel", "Equity passing", 62, 8, "Link passes PageRank without rel=sponsored/ugc governance.", "medium");
-  else push("rel", "Equity passing", 14, 8, `rel="${rel}" — flagged, lower risk of being read as paid link.", `, "low");
-
-  const seen = num(i.seenCount);
-  if (seen !== null && seen > 0) push("churn", "Index churn", seen > 14 ? 20 : seen > 6 ? 45 : 65, 10,
-    `Seen ${seen} times in the index window — ${seen < 7 ? "very short-lived, likely purchased placement" : "stable inventory"}.`,
-    seen < 7 ? "high" : "low");
-
-  if (i.indexed === false) push("indexed", "Indexation", 90, 10, "Source URL is not indexed — link equity cannot flow.", "high");
-
-  const c = i.cluster;
-  if (c) {
-    if (c.sameIp >= 3) push("clusterIp", "IP / C-block cluster", Math.min(100, 55 + c.sameIp * 8), 22,
-      `${c.sameIp} other tracked sources share IP block ${i.ipBlock ?? "unknown"} — footprint network detected.`, "high");
-    if (c.sameTemplate >= 2) push("clusterTemplate", "Template fingerprint", Math.min(100, 60 + c.sameTemplate * 10), 20,
-      `${c.sameTemplate} sources match template hash ${i.templateHash ?? "n/a"} — identical theme build.`, "high");
-    if (c.sameRegistrar >= 4) push("clusterRegistrar", "Registrar concentration", Math.min(100, 40 + c.sameRegistrar * 6), 12,
-      `${c.sameRegistrar} sources registered via ${i.registrar ?? "the same registrar"}.`, "medium");
-    if (c.sameCms >= 4) push("clusterCms", "CMS concentration", Math.min(100, 35 + c.sameCms * 5), 10,
-      `${c.sameCms} sources run ${i.cms ?? "the same CMS"}.`, "medium");
-    if (c.sharedDomainCount >= 3) push("clusterShared", "Cross-network overlap", Math.min(100, 30 + c.sharedDomainCount * 8), 10,
-      `${c.sharedDomainCount} shared root domains across your tracked network.`, "medium");
-  }
-
-  const live = i.live;
-  if (live && live.ok) {
-    push("live", "Deep crawl of source page", live.liveScore, 18,
-      live.flags.length ? live.flags.slice(0, 3).join(" · ") : "Source page crawled clean.",
-      live.liveScore > 55 ? "high" : live.liveScore > 30 ? "medium" : "low");
-  }
-
-  const applicable = factors.filter((f) => f.severity !== "info");
-  const weightSum = applicable.reduce((s, f) => s + f.weight, 0) || 1;
-  const earned = applicable.reduce((s, f) => s + f.points, 0);
-  const score = Math.round(clamp((earned / weightSum) * 100));
-  const verdict = parasiteVerdict(score);
-
-  if (c && (c.sameIp >= 3 || c.sameTemplate >= 2)) recs.push("Cluster footprint confirmed — treat the whole block as one network and disavow collectively.");
-  if (anchorImpact > 70) recs.push("Re-negotiate to branded or naked anchor; exact-match money anchors are the top manual-action trigger.");
-  if (placeImpact > 70) recs.push("Site-wide/footer placements dilate footprints — request in-content placement or drop.");
-  if (spam !== null && spam >= 18) recs.push("Spam Score above 18: add to disavow file with `domain:` prefix.");
-  if (rel === "dofollow" && pricePaid(i)) recs.push("Paid dofollow placement without rel=\"sponsored\" is a guideline violation — add sponsorship markup.");
-  if (live?.hasCommentForm && place === "comment") recs.push("Comment links are UGC: they should never carry money anchors.");
-  if (!recs.length) recs.push("Acceptable profile. Track indexation weekly via Ahrefs MCP `live_url_stats`.");
-
-  return { score, verdict, factors: factors.sort((a, b) => b.points - a.points), recommendations: uniq(recs) };
-}
-
-const pricePaid = (i: PbnInputs & { price?: unknown }) => num((i as { price?: unknown }).price) !== null;
+export function scoreBacklink(i: PbnInputs): ScoreResult { return assessEvidence(i.live); }
 
 /* ------------------------------------------------------------- utilities */
 

@@ -1,3 +1,4 @@
+import { mergeMetricProvenance } from "@/lib/provenance";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { backlinks } from "@/db/schema";
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
     .limit(1);
   if (dup.length) return bad("That source → target pair is already tracked.");
 
-  const values = { ...patch, userId: auth.user.id, source: "manual" } as unknown as BacklinkRow;
+  const values = { ...patch, metricProvenance: mergeMetricProvenance(null, patch, "manual", "analyst-entered"), userId: auth.user.id, source: "manual" } as unknown as BacklinkRow;
   const clusters = await networkClusters(auth.user.id);
   const res = scoreBacklink(pbnInputsFromRow(values, clusterFor(values, clusters), null));
 

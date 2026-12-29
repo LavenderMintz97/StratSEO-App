@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Chip, FactorList, Icon, Metric, Panel, StackBar, VerdictChip } from "@/components/ui";
 import { PrintButton } from "@/components/print";
+import { DisavowReview } from "@/components/disavow-review";
 import { ago, fmt, toBacklink, toParasite, toScan, VERDICTS } from "@/lib/client";
 import { requireUser } from "@/lib/page-helpers";
 import { db } from "@/db";
@@ -34,8 +35,7 @@ export default async function ReportsPage() {
           <div className="label">module 05</div>
           <h1 className="mt-1 font-[family-name:var(--font-display)] text-[1.4rem] font-bold tracking-tight">Audit report &amp; exports</h1>
           <p className="mt-1 max-w-2xl text-[0.82rem] leading-relaxed text-mute">
-            Generated {new Date().toLocaleString()} from {targets.length} publishers and {rows.length} backlinks. Every number below traces back to a weighted
-            factor stored on the record.
+            Generated {new Date().toLocaleString()} from {targets.length} publishers and {rows.length} backlinks. Scores are uncalibrated page-level review indicators, not probabilities. Historical scores are reinterpreted using current evidence.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -44,9 +44,6 @@ export default async function ReportsPage() {
           </a>
           <a className="btn text-[0.78rem]" href="/api/export?format=json">
             <Icon name="download" className="h-4 w-4 text-iris" /> JSON
-          </a>
-          <a className="btn text-[0.78rem]" href="/api/export?format=disavow">
-            <Icon name="download" className="h-4 w-4 text-toxic" /> Disavow .txt
           </a>
           <PrintButton />
         </div>
@@ -58,15 +55,15 @@ export default async function ReportsPage() {
             <div className="label">executive summary</div>
             <h2 className="mt-1 font-[family-name:var(--font-display)] text-[1.15rem] font-semibold">Link profile health</h2>
           </div>
-          <Chip tone={atRisk > spend * 0.3 ? "toxic" : "amber"}>{spend ? Math.round((atRisk / spend) * 100) : 0}% of spend on disavow-grade links</Chip>
+          <Chip tone={atRisk > spend * 0.3 ? "toxic" : "amber"}>{spend ? Math.round((atRisk / spend) * 100) : 0}% of recorded spend on flagged links</Chip>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <Metric label="Publishers" value={targets.length} sub={`${targets.filter((t) => t.live?.ok).length} deep-crawled`} tone="cyan" />
           <Metric label="Risky publishers" value={riskyPublishers.length} sub="score ≥ 50" tone="ember" />
           <Metric label="Backlinks" value={rows.length} sub={`${rows.filter((r) => r.siteWide).length} site-wide`} tone="iris" />
-          <Metric label="Disavow-grade" value={toxicLinks.length} sub="score ≥ 60" tone="toxic" />
+          <Metric label="Flagged for review" value={toxicLinks.length} sub="score ≥ 60" tone="toxic" />
           <Metric label="Invested" value={`$${spend.toLocaleString()}`} tone="mint" />
-          <Metric label="At risk" value={`$${atRisk.toLocaleString()}`} sub="reclaimable spend" tone="toxic" />
+          <Metric label="At risk" value={`$${atRisk.toLocaleString()}`} sub="recorded amount" tone="toxic" />
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
@@ -97,7 +94,7 @@ export default async function ReportsPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Publisher recommendations" subtitle="Actions per high-risk placement opportunity">
+        <Panel title="Publisher observations" subtitle="Actions per high-risk placement opportunity">
           {riskyPublishers.length ? (
             <ul className="space-y-3">
               {riskyPublishers.slice(0, 6).map((t) => (
@@ -116,7 +113,7 @@ export default async function ReportsPage() {
           )}
         </Panel>
 
-        <Panel title="Disavow shortlist" subtitle="Links scoring ≥ 60 with the dominant evidence">
+        <Panel title="Links to review" subtitle="Links scoring ≥ 60 with the dominant evidence">
           {toxicLinks.length ? (
             <ul className="space-y-3">
               {toxicLinks.slice(0, 6).map((r) => (
@@ -134,15 +131,12 @@ export default async function ReportsPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-[0.8rem] text-mint">Nothing in the profile reaches the disavow threshold.</p>
+            <p className="text-[0.8rem] text-mint">No links reach the current review threshold.</p>
           )}
-          <pre className="mono mt-3 max-h-40 overflow-auto rounded-lg border border-[color:var(--color-line)] bg-[rgba(4,8,12,0.75)] p-3 text-[0.68rem] leading-relaxed text-toxic">
-{toxicLinks.length
-  ? ["# paste into Google Search Console → Disavow Links", ...toxicLinks.map((l) => `domain:${l.sourceDomain}`)].join("\n")
-  : "# no entries"}
-          </pre>
         </Panel>
       </div>
+
+      <DisavowReview rows={rows.map(r => ({id:r.id,sourceUrl:r.sourceUrl,targetUrl:r.targetUrl}))} />
 
       {targets[0] && (
         <Panel title={`Deepest audit — ${targets[0].rootDomain}`} subtitle="Full factor table, suitable for a client appendix">
@@ -150,7 +144,7 @@ export default async function ReportsPage() {
         </Panel>
       )}
 
-      <Panel title="Activity log" subtitle={`${history.length} most recent audit runs`} right={<Link href="/app/settings" className="btn !py-1.5 text-[0.72rem]">Data controls</Link>}>
+      <Panel title="Activity log" subtitle={`${history.length} historical runs; older values may use retired rules`} right={<Link href="/app/settings" className="btn !py-1.5 text-[0.72rem]">Data controls</Link>}>
         {history.length ? (
           <div className="scroll-x">
             <table className="w-full min-w-[720px] border-collapse text-[0.78rem]">

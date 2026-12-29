@@ -1,3 +1,4 @@
+import { assessEvidence } from "./assessment";
 /* Client-safe types, mappers and the fetch wrapper shared by every page. */
 
 import type { backlinks, mcpConnections, parasiteTargets, projects, scans } from "@/db/schema";
@@ -70,6 +71,7 @@ export interface ParasiteView {
   citationFlow: number | null;
   referringDomains: number | null;
   monthlyTraffic: number | null;
+  metricProvenance: Record<string, { source: string; scope: string; observedAt: string }> | null;
   trafficValue: number | null;
   ageYears: number | null;
   dofollowRatio: number | null;
@@ -105,6 +107,7 @@ export interface BacklinkView {
   spamScore: number | null;
   referringDomains: number | null;
   monthlyTraffic: number | null;
+  metricProvenance: Record<string, { source: string; scope: string; observedAt: string }> | null;
   siteWide: boolean;
   indexed: boolean | null;
   seenCount: number | null;
@@ -122,6 +125,7 @@ export interface BacklinkView {
   recommendations: string[];
   live: LiveView | null;
   linkState: { found: boolean; inAnchorCount: number; context: string | null } | null;
+  monitoring: { last: {checkedAt:string;found:boolean;rels:string[];anchors:string[];candidateDestinations:string[]}; previous: unknown; changes:string[] } | null;
   notes: string | null;
   status: string;
   source: string;
@@ -190,6 +194,7 @@ export const factorsOf = (v: unknown): FactorView[] =>
   }));
 
 export function toParasite(r: ParasiteRow): ParasiteView {
+  const assessment = assessEvidence(r.live);
   return {
     id: r.id,
     projectId: r.projectId,
@@ -198,8 +203,8 @@ export function toParasite(r: ParasiteRow): ParasiteView {
     rootDomain: r.rootDomain,
     category: r.category,
     status: r.status,
-    verdict: r.verdict as Verdict,
-    score: r.score,
+    verdict: assessment.verdict,
+    score: assessment.score,
     dr: n(r.dr),
     ur: n(r.ur),
     spamScore: n(r.spamScore),
@@ -207,6 +212,7 @@ export function toParasite(r: ParasiteRow): ParasiteView {
     citationFlow: n(r.citationFlow),
     referringDomains: n(r.referringDomains),
     monthlyTraffic: n(r.monthlyTraffic),
+    metricProvenance: obj(r.metricProvenance),
     trafficValue: n(r.trafficValue),
     ageYears: n(r.ageYears),
     dofollowRatio: n(r.dofollowRatio),
@@ -214,8 +220,8 @@ export function toParasite(r: ParasiteRow): ParasiteView {
     cms: s(r.cms),
     guestPosts: Boolean(r.guestPosts),
     commentsOpen: Boolean(r.commentsOpen),
-    factors: factorsOf(r.factors),
-    recommendations: arr<string>(r.recommendations),
+    factors: assessment.factors,
+    recommendations: assessment.recommendations,
     manualFlags: arr<string>(r.manualFlags),
     live: obj<LiveView>(r.live),
     notes: s(r.notes),
@@ -227,7 +233,8 @@ export function toParasite(r: ParasiteRow): ParasiteView {
 }
 
 export function toBacklink(r: BacklinkRow): BacklinkView {
-  const metrics = obj<{ live?: LiveView; recommendations?: string[]; linkState?: BacklinkView["linkState"] }>(r.metrics) ?? {};
+  const metrics = obj<{ live?: LiveView; recommendations?: string[]; linkState?: BacklinkView["linkState"]; monitoring?: BacklinkView["monitoring"] }>(r.metrics) ?? {};
+  const assessment = assessEvidence(metrics.live);
   return {
     id: r.id,
     projectId: r.projectId,
@@ -245,6 +252,7 @@ export function toBacklink(r: BacklinkRow): BacklinkView {
     spamScore: n(r.spamScore),
     referringDomains: n(r.referringDomains),
     monthlyTraffic: n(r.monthlyTraffic),
+    metricProvenance: obj(r.metricProvenance),
     siteWide: Boolean(r.siteWide),
     indexed: r.indexed,
     seenCount: n(r.seenCount),
@@ -255,13 +263,14 @@ export function toBacklink(r: BacklinkRow): BacklinkView {
     asn: s(r.asn),
     templateHash: s(r.templateHash),
     price: n(r.price),
-    score: r.score,
-    verdict: r.verdict as Verdict,
-    flags: arr<string>(r.flags),
-    factors: factorsOf(r.factors),
-    recommendations: arr<string>(metrics.recommendations),
+    score: assessment.score,
+    verdict: assessment.verdict,
+    flags: [],
+    factors: assessment.factors,
+    recommendations: assessment.recommendations,
     live: metrics.live ?? null,
     linkState: metrics.linkState ?? null,
+    monitoring: metrics.monitoring ?? null,
     notes: s(r.notes),
     status: r.status,
     source: r.source,
@@ -329,19 +338,19 @@ export async function api<T = unknown>(path: string, init?: RequestInit): Promis
 /* ----------------------------------------------------------------- display */
 
 export const VERDICTS: Record<Verdict, { label: string; tone: string; short: string }> = {
-  unscored: { label: "Not audited", tone: "mute", short: "NEW" },
-  clean: { label: "Low risk", tone: "mint", short: "OK" },
+  unscored: { label: "Not enough evidence", tone: "mute", short: "NEW" },
+  clean: { label: "Few observed signals", tone: "mint", short: "LOW" },
   watch: { label: "Watch", tone: "amber", short: "WATCH" },
-  risky: { label: "Risky", tone: "ember", short: "RISK" },
-  toxic: { label: "High risk", tone: "toxic", short: "TOXIC" },
+  risky: { label: "More indicators", tone: "ember", short: "REVIEW" },
+  toxic: { label: "More signals to review", tone: "toxic", short: "REVIEW" },
 };
 
 export const VERDICT_BLOBS: Record<Verdict, string> = {
   unscored: "No audit recorded yet — run a thorough crawl to populate the factor table.",
-  clean: "Low observed risk in the available evidence. This is not a guarantee of editorial quality.",
-  watch: " usable with guardrails: branded anchors, no site-wide blocks, quarterly re-audit.",
-  risky: "Elevated deindex exposure. Cap placements, strip money anchors, add rel=sponsored.",
-  toxic: "High heuristic risk signals. Validate evidence and ownership manually before taking any action.",
+  clean: "Few observed signals. This is not a guarantee of editorial quality.",
+  watch: "Some page indicators merit manual review in context.",
+  risky: "Review the observed indicators in context; they do not predict deindexing.",
+  toxic: "Review these page indicators and verify context and ownership manually.",
 };
 
 export const scoreTone = (score: number): string => (score <= 24 ? "mint" : score <= 49 ? "amber" : score <= 74 ? "ember" : "toxic");
